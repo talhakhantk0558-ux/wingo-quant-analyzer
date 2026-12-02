@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>WinGo Quant — Sequence & Probability Analyzer</title>
+<style>
+  :root {
+    --bg: #050811;
+    --card: #0c1322;
+    --card2: #070c17;
+    --line: #1d293d;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --green: #10b981;
+    --red: #ef4444;
+    --violet: #a855f7;
+    --amber: #f59e0b;
+    --cyan: #22d3ee;
+  }
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, Arial, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); padding: 12px; padding-bottom: 40px; }
+
+  .card {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 15px; padding: 13px; margin-bottom: 11px;
+  }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .g3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .num-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; margin-top: 8px; }
+
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .badge {
+    padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800;
+    background: rgba(34, 211, 238, 0.14); color: #67e8f9; border: 1px solid rgba(34, 211, 238, 0.35);
+  }
+  .num-btn {
+    border: none; border-radius: 10px; padding: 11px 0; font-size: 15px;
+    font-weight: 900; color: #fff; cursor: pointer;
+  }
+  .num-btn:active { transform: scale(0.95); }
+  .c-green { background: #059669; }
+  .c-red { background: #dc2626; }
+  .c-violet-g { background: linear-gradient(135deg, #059669 50%, #9333ea 50%); }
+  .c-violet-r { background: linear-gradient(135deg, #dc2626 50%, #9333ea 50%); }
+
+  .btn-sub {
+    background: #162033; border: 1px solid #2c3d59; color: #e2e8f0;
+    border-radius: 8px; padding: 6px 10px; font-size: 11px; font-weight: 800; cursor: pointer;
+  }
+  .kpi {
+    background: var(--card2); border: 1px solid #1b283d;
+    border-radius: 11px; padding: 9px 6px; text-align: center;
+  }
+  .kpi .k { font-size: 10px; color: var(--muted); font-weight: 700; }
+  .kpi .v { font-size: 15px; font-weight: 900; margin-top: 3px; }
+
+  .sig-box {
+    background: var(--card2); border: 1px solid #2b3c57;
+    border-radius: 13px; padding: 13px; margin-top: 8px;
+  }
+  .hist-strip {
+    display: flex; gap: 6px; overflow-x: auto; padding: 6px 0;
+  }
+  .ball {
+    min-width: 34px; height: 34px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-weight: 900; font-size: 13px; color: #fff; flex-shrink: 0;
+  }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <div class="row">
+    <div>
+      <div style="font-size:17px; font-weight:900;">WinGo Quant <span style="color:#22d3ee; font-size:11px;">MARKOV + STREAK</span></div>
+      <div style="font-size:11px; color:#94a3b8;">Tap latest round number (0–9) to update probabilities</div>
+    </div>
+    <span class="badge">LIVE ANALYZER</span>
+  </div>
+
+  <div class="num-grid">
+    <button class="num-btn c-violet-r" onclick="pushRound(0)">0</button>
+    <button class="num-btn c-green" onclick="pushRound(1)">1</button>
+    <button class="num-btn c-red" onclick="pushRound(2)">2</button>
+    <button class="num-btn c-green" onclick="pushRound(3)">3</button>
+    <button class="num-btn c-red" onclick="pushRound(4)">4</button>
+    <button class="num-btn c-violet-g" onclick="pushRound(5)">5</button>
+    <button class="num-btn c-red" onclick="pushRound(6)">6</button>
+    <button class="num-btn c-green" onclick="pushRound(7)">7</button>
+    <button class="num-btn c-red" onclick="pushRound(8)">8</button>
+    <button class="num-btn c-green" onclick="pushRound(9)">9</button>
+  </div>
+
+  <div class="row" style="margin-top:10px;">
+    <span style="font-size:11px; color:#94a3b8; font-weight:700;">Recent Sequence (Latest Left):</span>
+    <div style="display:flex; gap:6px;">
+      <button class="btn-sub" onclick="undoLast()">Undo Last</button>
+      <button class="btn-sub" onclick="resetDemo()">Reset</button>
+    </div>
+  </div>
+  <div id="histBalls" class="hist-strip mono"></div>
+</div>
+
+<div class="card">
+  <div class="g3">
+    <div class="kpi">
+      <div class="k">BIG RATIO</div>
+      <div id="kBig" class="v mono" style="color:#f59e0b;">--%</div>
+    </div>
+    <div class="kpi">
+      <div class="k">SMALL RATIO</div>
+      <div id="kSmall" class="v mono" style="color:#38bdf8;">--%</div>
+    </div>
+    <div class="kpi">
+      <div class="k">STREAK</div>
+      <div id="kStreak" class="v mono">0</div>
+    </div>
+  </div>
+
+  <div id="sigBox" class="sig-box">
+    <div class="row">
+      <strong id="sigAction" class="mono" style="font-size:17px; color:#fbbf24;">ANALYZING...</strong>
+      <span id="sigConf" class="mono badge">SCORE: 0%</span>
+    </div>
+    <div id="sigDetail" style="font-size:12.5px; color:#cbd5e1; margin-top:7px; line-height:1.5;"></div>
+  </div>
+</div>
+
+<script>
+  // Initialized with your screenshot sequence (latest to older)
+  let history = [5, 7, 6, 2, 0, 7, 2, 8, 8, 8];
+
+  function isBig(n) { return n >= 5; }
+
+  function ballClass(n) {
+    if (n === 0) return "c-violet-r";
+    if (n === 5) return "c-violet-g";
+    return (n === 1 || n === 3 || n === 7 || n === 9) ? "c-green" : "c-red";
+  }
+
+  function colorName(n) {
+    if (n === 0 || n === 5) return "Violet Mix";
+    return (n === 1 || n === 3 || n === 7 || n === 9) ? "Green" : "Red";
+  }
+
+  function pushRound(n) {
+    history.unshift(n);
+    if (history.length > 50) history.pop();
+    render();
+  }
+
+  function undoLast() {
+    if (history.length > 1) {
+      history.shift();
+      render();
+    }
+  }
+
+  function resetDemo() {
+    history = [5, 7, 6, 2, 0, 7, 2, 8, 8, 8];
+    render();
+  }
+
+  function render() {
+    const ballsEl = document.getElementById("histBalls");
+    ballsEl.innerHTML = history.slice(0, 15).map(n =>
+      `<span class="ball ${ballClass(n)}" title="${isBig(n) ? "BIG" : "SMALL"}">${n}</span>`
+    ).join("");
+
+    const sizes = history.map(n => isBig(n) ? "BIG" : "SMALL");
+    const bigCount = sizes.filter(s => s === "BIG").length;
+    const bigRatio = bigCount / sizes.length;
+    const smallRatio = 1 - bigRatio;
+
+    // Current streak
+    let streak = 0;
+    const first = sizes[0];
+    for (let s of sizes) {
+      if (s === first) streak++;
+      else break;
+    }
+    const signedStreak = first === "BIG" ? streak : -streak;
+
+    // Empirical Markov transition (chronological)
+    const chrono = [...sizes].reverse();
+    const lastState = chrono[chrono.length - 1];
+    let nextBig = 0, nextSmall = 0, total = 0;
+    for (let i = 0; i < chrono.length - 1; i++) {
+      if (chrono[i] === lastState) {
+        total++;
+        if (chrono[i + 1] === "BIG") nextBig++;
+        else nextSmall++;
+      }
+    }
+    const pBig = (nextBig + 1) / (total + 2);
+    const pSmall = (nextSmall + 1) / (total + 2);
+    const norm = pBig + pSmall;
+
+    let bigScore = (pBig / norm) * 60 + (1 - bigRatio) * 20;
+    let smallScore = (pSmall / norm) * 60 + (1 - smallRatio) * 20;
+
+    if (signedStreak >= 3) smallScore += Math.min(15, (signedStreak - 2) * 5);
+    if (signedStreak <= -3) bigScore += Math.min(15, (Math.abs(signedStreak) - 2) * 5);
+
+    const pick = bigScore >= smallScore ? "BIG" : "SMALL";
+    const conf = Math.min(88, Math.round(Math.max(bigScore, smallScore)));
+
+    // Least frequent digit in chosen Big/Small group
+    const counts = Array(10).fill(0);
+    history.forEach(n => counts[n]++);
+    const pool = pick === "BIG" ? [5, 6, 7, 8, 9] : [0, 1, 2, 3, 4];
+    let bestDigit = pool[0];
+    pool.forEach(d => { if (counts[d] < counts[bestDigit]) bestDigit = d; });
+
+    document.getElementById("kBig").textContent = Math.round(bigRatio * 100) + "%";
+    document.getElementById("kSmall").textContent = Math.round(smallRatio * 100) + "%";
+    document.getElementById("kStreak").textContent = (signedStreak > 0 ? "+" : "") + signedStreak + (signedStreak > 0 ? "B" : "S");
+
+    const actEl = document.getElementById("sigAction");
+    const boxEl = document.getElementById("sigBox");
+    document.getElementById("sigConf").textContent = "SCORE: " + conf + "%";
+
+    if (conf >= 60) {
+      actEl.textContent = "NEXT BIAS: " + pick;
+      actEl.style.color = pick === "BIG" ? "#f59e0b" : "#38bdf8";
+      boxEl.style.borderColor = pick === "BIG" ? "rgba(245, 158, 11, 0.5)" : "rgba(56, 189, 248, 0.5)";
+      document.getElementById("sigDetail").textContent =
+        `Empirical pattern leans ${pick} (${conf}%). Cold digit in ${pick} zone: ${bestDigit} (${colorName(bestDigit)}).`;
+    } else {
+      actEl.textContent = "SKIP / WAIT";
+      actEl.style.color = "#94a3b8";
+      boxEl.style.borderColor = "#2b3c57";
+      document.getElementById("sigDetail").textContent =
+        `Sequence is balanced/choppy (${conf}%). Wait for a clearer streak before deciding.`;
+    }
+  }
+
+  render();
+</script>
+</body>
+  </html>
+      
